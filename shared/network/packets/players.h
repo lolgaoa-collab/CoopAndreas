@@ -458,6 +458,7 @@ class RebuildPlayer : public Packet
 public:
     SenderPlayerId senderPlayerid{};
     CPedClothesDesc clothesDesc{};
+    uint32_t modelId{};  // 0 = CJ
 
 private:
     template <typename Stream>
@@ -465,6 +466,7 @@ private:
     {
         serialize_object(stream, senderPlayerid);
         serialize_object(stream, clothesDesc);
+        serialize_uint32(stream, modelId);
 
         return true;
     }
