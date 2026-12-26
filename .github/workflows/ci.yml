@@ -32,3 +32,12 @@ jobs:
         
       - name: Build launcher
         run: xmake build launcher
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: coopandreas
+          path: |
+            build/**/CoopAndreasSA.dll
+            build/**/server.exe
+          if-no-files-found: error
