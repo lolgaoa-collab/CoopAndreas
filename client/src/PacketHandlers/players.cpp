@@ -236,30 +236,56 @@ PACKET_HANDLER(ePacketType::PLAYER_STATS, Packets::Players::PlayerStats* pPlayer
     }
 }
 
+// CJ, or a ped model that this game has (special actor slots 290-299 are skipped)
+static bool IsUsableSkin(int modelId)
+{
+    if (modelId == 0)
+        return true;
+
+    if (modelId < 0 || modelId >= 20000 || (modelId >= 290 && modelId <= 299))
+        return false;
+
+    CBaseModelInfo* info = CModelInfo::ms_modelInfoPtrs[modelId];
+    return info && info->GetModelType() == MODEL_INFO_PED;
+}
+
 PACKET_HANDLER(ePacketType::REBUILD_PLAYER, Packets::Players::RebuildPlayer* pRebuildPlayer)
 {
-    if (auto pNetworkPlayer = CNetworkPlayerManager::GetPlayer(pRebuildPlayer->senderPlayerid))
+    auto pNetworkPlayer = CNetworkPlayerManager::GetPlayer(pRebuildPlayer->senderPlayerid);
+    if (!pNetworkPlayer)
+        return;
+
+    bool clothesChanged = memcmp(&pNetworkPlayer->m_pPedClothesDesc, &pRebuildPlayer->clothesDesc,
+                              sizeof(CPedClothesDesc)) != 0;
+
+    pNetworkPlayer->m_stats[STAT_FAT] = pRebuildPlayer->clothesDesc.m_fFatStat;
+    pNetworkPlayer->m_stats[STAT_MUSCLE] = pRebuildPlayer->clothesDesc.m_fMuscleStat;
+    pNetworkPlayer->m_pPedClothesDesc = pRebuildPlayer->clothesDesc;
+
+    auto pPlayerPed = pNetworkPlayer->m_pPed;
+    if (!pPlayerPed)
+        return;
+
+    int modelId = static_cast<int>(pRebuildPlayer->modelId);
+    bool modelChanged = false;
+
+    // don't swap the model inside a vehicle, the next packet will try again
+    if (modelId != pPlayerPed->m_nModelIndex && !pPlayerPed->m_nPedFlags.bInVehicle && IsUsableSkin(modelId))
     {
-        // nothing changed, don't rebuild the model again
-        if (memcmp(&pNetworkPlayer->m_pPedClothesDesc, &pRebuildPlayer->clothesDesc, sizeof(CPedClothesDesc)) == 0)
-            return;
+        CStreaming::RequestModel(modelId, eStreamingFlags::GAME_REQUIRED | eStreamingFlags::PRIORITY_REQUEST);
+        CStreaming::LoadAllRequestedModels(false);
 
-        pNetworkPlayer->m_stats[STAT_FAT] = pRebuildPlayer->clothesDesc.m_fFatStat;
-        pNetworkPlayer->m_stats[STAT_MUSCLE] = pRebuildPlayer->clothesDesc.m_fMuscleStat;
-
-        //CStatsSync::ApplyNetworkPlayerContext(networkPlayer);
-
-        pNetworkPlayer->m_pPedClothesDesc = pRebuildPlayer->clothesDesc;
-
-        if (auto pPlayerPed = pNetworkPlayer->m_pPed)
+        if (CStreaming::ms_aInfoForModel[modelId].m_nLoadState == LOADSTATE_LOADED)
         {
-            *pPlayerPed->m_pPlayerData->m_pPedClothesDesc = pRebuildPlayer->clothesDesc;
-            if (pPlayerPed->m_pRwClump)
-            {
-                CClothes::RebuildPlayer(pPlayerPed, false);
-            }
+            plugin::Command<plugin::Commands::SET_PLAYER_MODEL>(pNetworkPlayer->m_nSlot + 2, modelId);
+            modelChanged = true;
         }
+    }
 
-        //CStatsSync::ApplyLocalContext();
+    // clothes exist only on the CJ model
+    if ((clothesChanged || modelChanged) && pPlayerPed->m_nModelIndex == 0 && pPlayerPed->m_pRwClump)
+    {
+        *pPlayerPed->m_pPlayerData->m_pPedClothesDesc = pRebuildPlayer->clothesDesc;
+        CClothes::RebuildPlayer(pPlayerPed, false);
     }
 }
