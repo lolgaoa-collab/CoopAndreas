@@ -240,6 +240,10 @@ PACKET_HANDLER(ePacketType::REBUILD_PLAYER, Packets::Players::RebuildPlayer* pRe
 {
     if (auto pNetworkPlayer = CNetworkPlayerManager::GetPlayer(pRebuildPlayer->senderPlayerid))
     {
+        // nothing changed, don't rebuild the model again
+        if (memcmp(&pNetworkPlayer->m_pPedClothesDesc, &pRebuildPlayer->clothesDesc, sizeof(CPedClothesDesc)) == 0)
+            return;
+
         pNetworkPlayer->m_stats[STAT_FAT] = pRebuildPlayer->clothesDesc.m_fFatStat;
         pNetworkPlayer->m_stats[STAT_MUSCLE] = pRebuildPlayer->clothesDesc.m_fMuscleStat;
 
