@@ -131,6 +131,7 @@ public:
 
                     Packets::Players::RebuildPlayer clothesPacket{};
                     clothesPacket.clothesDesc = *localPlayer->m_pPlayerData->m_pPedClothesDesc;
+                    clothesPacket.modelId = localPlayer->m_nModelIndex;
                     GetPacketFactory().Send(clothesPacket);
                 }
 
