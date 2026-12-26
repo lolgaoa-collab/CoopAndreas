@@ -123,6 +123,17 @@ public:
 
                 CPlayerPed* localPlayer = FindPlayerPed(0);
 
+                // resend our clothes every 5 seconds (covers joins and reconnects)
+                static unsigned int lastClothesSync = 0;
+                if (localPlayer && localPlayer->m_pPlayerData && tickCount - lastClothesSync >= 5000)
+                {
+                    lastClothesSync = tickCount;
+
+                    Packets::Players::RebuildPlayer clothesPacket{};
+                    clothesPacket.clothesDesc = *localPlayer->m_pPlayerData->m_pPedClothesDesc;
+                    GetPacketFactory().Send(clothesPacket);
+                }
+
                 CDriveBy::Process(localPlayer);
 
                 int syncRate = 50;
